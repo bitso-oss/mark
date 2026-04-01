@@ -1,5 +1,7 @@
 # Mark
 
+> **Fork notice**: This is a fork of [kovetskiy/mark](https://github.com/kovetskiy/mark) maintained by [Bitso](https://github.com/bitso-oss). It adds support for Confluence Cloud service accounts (scoped API tokens via the Atlassian gateway URL), automatic removal of page restrictions on permission errors, and improved error diagnostics. See the [Service Account Authentication](#service-account-authentication) section for details.
+
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 [![All Contributors](https://img.shields.io/badge/all_contributors-44-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
@@ -768,33 +770,20 @@ When enabled, this renders note, warning, tip, info admonitions as Confluence al
 
 ## Installation
 
-### Homebrew
+### Go Install
 
 ```bash
-brew tap kovetskiy/mark
-brew install mark
-```
-
-### Go Install / Go Get
-
-```bash
-go install github.com/kovetskiy/mark/v16/cmd/mark@latest
-```
-
-For older versions
-
-```bash
-go get -v github.com/kovetskiy/mark/v16/cmd/mark
+go install github.com/bitso-oss/mark/v16/cmd/mark@latest
 ```
 
 ### Releases
 
-[Download a release from the Releases page](https://github.com/kovetskiy/mark/releases)
+[Download a release from the Releases page](https://github.com/bitso-oss/mark/releases)
 
 ### Docker
 
 ```bash
-docker run --rm -i kovetskiy/mark:latest mark <params>
+docker run --rm -i ghcr.io/bitso-oss/mark:latest mark <params>
 ```
 
 ### Compile and install using docker-compose
@@ -821,7 +810,7 @@ VERSION:
    v15.5.0@9a26f657c7f2d708ae53722cad03b048c72c9db2
 
 DESCRIPTION:
-   Mark is a tool to update Atlassian Confluence pages from markdown. Documentation is available here: https://github.com/kovetskiy/mark
+   Mark is a tool to update Atlassian Confluence pages from markdown. Documentation is available here: https://github.com/bitso-oss/mark
 
 GLOBAL OPTIONS:
    --files string, -f string                use specified markdown file(s) for converting to html. Supports file globbing patterns (needs to be quoted). [$MARK_FILES]
@@ -895,7 +884,7 @@ Sync documentation:
   only:
     branches:
       - main
-  image: kovetskiy/mark
+  image: ghcr.io/bitso-oss/mark
   commands:
     - for file in $(find -type f -name '*.md'); do
         echo "> Sync $file";
@@ -904,7 +893,7 @@ Sync documentation:
       done
 ```
 
-In this example, I'm using the `kovetskiy/mark` image for creating a job container where the
+In this example, I'm using the `ghcr.io/bitso-oss/mark` image for creating a job container where the
 repository with documentation will be cloned to. The following command finds all `*.md` files and runs mark against them one by one:
 
 ```bash
@@ -946,18 +935,10 @@ We recommend to lint your markdown files with [markdownlint-cli2](https://github
 
 ## Issues, Bugs & Contributions
 
-I've started the project to solve my own problem and open sourced the solution so anyone who has a problem like me can solve it too.
-I have no profits/sponsors from these projects which means I don't really prioritize working on this project in my free time.
-I still check the issues and do code reviews for Pull Requests which means if you encounter a bug in
-the program, you should not expect me to fix it as soon as possible, but I'll be very glad to
-merge your own contributions into the project and release the new version.
+If you encounter a bug or want to request a feature for this fork, please open an issue on [bitso-oss/mark](https://github.com/bitso-oss/mark/issues). For issues related to the upstream project, see [kovetskiy/mark](https://github.com/kovetskiy/mark/issues).
 
-I try to label all new issues, so it's easy to find a bug or a feature request to fix/implement, if
-you are willing to help with the project, you can use the following labels to find issues, just make
-sure to reply in the issue to let everyone know you took the issue:
-
-* [label:feature-request](https://github.com/kovetskiy/mark/issues?q=is%3Aissue+is%3Aopen+label%3Afeature-request)
-* [label:bug](https://github.com/kovetskiy/mark/issues?q=is%3Aissue+is%3Aopen+label%3Abug)
+* [label:feature-request](https://github.com/bitso-oss/mark/issues?q=is%3Aissue+is%3Aopen+label%3Afeature-request)
+* [label:bug](https://github.com/bitso-oss/mark/issues?q=is%3Aissue+is%3Aopen+label%3Abug)
 
 ## Contributors ✨
 

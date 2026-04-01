@@ -35,6 +35,7 @@ type Config struct {
 	Username              string
 	Password              string
 	PageID                string
+	CloudID               string
 	InsecureSkipTLSVerify bool
 
 	// File selection
@@ -86,7 +87,8 @@ func (c Config) output() io.Writer {
 
 // Run processes all files matching Config.Files and publishes them to Confluence.
 func Run(config Config) error {
-	api := confluence.NewAPI(config.BaseURL, config.Username, config.Password, config.InsecureSkipTLSVerify)
+	forceBearer := config.CloudID != ""
+	api := confluence.NewAPI(config.BaseURL, config.Username, config.Password, config.InsecureSkipTLSVerify, forceBearer)
 
 	files, err := doublestar.FilepathGlob(config.Files)
 	if err != nil {

@@ -2,6 +2,7 @@ package util
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -22,6 +23,7 @@ func GetCredentials(
 	password string,
 	targetURL string,
 	baseURL string,
+	cloudID string,
 	compileOnly bool,
 
 ) (*Credentials, error) {
@@ -47,6 +49,10 @@ func GetCredentials(
 		}
 
 		password = strings.TrimSpace(string(stdin))
+	}
+
+	if cloudID != "" {
+		baseURL = fmt.Sprintf("https://api.atlassian.com/ex/confluence/%s/wiki", cloudID)
 	}
 
 	if compileOnly && targetURL == "" {

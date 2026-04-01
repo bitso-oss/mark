@@ -32,6 +32,7 @@ func RunMark(ctx context.Context, cmd *cli.Command) error {
 		cmd.String("password"),
 		cmd.String("target-url"),
 		cmd.String("base-url"),
+		cmd.String("cloud-id"),
 		cmd.Bool("compile-only"),
 	)
 	if err != nil {
@@ -55,6 +56,7 @@ func RunMark(ctx context.Context, cmd *cli.Command) error {
 		Username:              creds.Username,
 		Password:              creds.Password,
 		PageID:                creds.PageID,
+		CloudID:               cmd.String("cloud-id"),
 		InsecureSkipTLSVerify: cmd.Bool("insecure-skip-tls-verify"),
 
 		Files: cmd.String("files"),

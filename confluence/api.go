@@ -30,6 +30,7 @@ type API struct {
 	// but it's only way to set permissions
 	json    *gopencils.Resource
 	BaseURL string
+	isCloud bool
 }
 
 type SpaceInfo struct {
@@ -99,9 +100,9 @@ func (tracer *tracer) Printf(format string, args ...interface{}) {
 	log.Tracef(nil, tracer.prefix+" "+format, args...)
 }
 
-func NewAPI(baseURL string, username string, password string, insecureSkipVerify bool) *API {
+func NewAPI(baseURL string, username string, password string, insecureSkipVerify bool, forceBearer bool) *API {
 	var auth *gopencils.BasicAuth
-	if username != "" {
+	if username != "" && !forceBearer {
 		auth = &gopencils.BasicAuth{
 			Username: username,
 			Password: password,
@@ -123,7 +124,7 @@ func NewAPI(baseURL string, username string, password string, insecureSkipVerify
 	}
 
 	rest := gopencils.Api(baseURL+"/rest/api", auth, httpClient, 3) // set option for 3 retries on failure
-	if username == "" {
+	if username == "" || forceBearer {
 		if rest.Headers == nil {
 			rest.Headers = http.Header{}
 		}
@@ -137,10 +138,15 @@ func NewAPI(baseURL string, username string, password string, insecureSkipVerify
 		json.Logger = &tracer{"json-rpc:"}
 	}
 
+	isCloud := strings.Contains(baseURL, "atlassian.net") ||
+		strings.Contains(baseURL, "jira.com") ||
+		strings.Contains(baseURL, "atlassian.com")
+
 	return &API{
 		rest:    rest,
 		json:    json,
 		BaseURL: baseURL,
+		isCloud: isCloud,
 	}
 }
 
@@ -251,6 +257,12 @@ func (api *API) CreateAttachment(
 		return AttachmentInfo{}, err
 	}
 
+	contentType := form.writer.FormDataContentType()
+	formBytes, err := io.ReadAll(form.buffer)
+	if err != nil {
+		return AttachmentInfo{}, fmt.Errorf("unable to read attachment payload: %w", err)
+	}
+
 	var result struct {
 		Links struct {
 			Context string `json:"context"`
@@ -258,23 +270,24 @@ func (api *API) CreateAttachment(
 		Results []AttachmentInfo `json:"results"`
 	}
 
-	resource := api.rest.Res(
-		"content/"+pageID+"/child/attachment", &result,
-	)
-
-	resource.Payload = form.buffer
-	oldHeaders := resource.Headers.Clone()
-	resource.Headers = http.Header{}
-	if resource.Api.BasicAuth == nil {
-		resource.Headers.Set("Authorization", oldHeaders.Get("Authorization"))
-	}
-
-	resource.SetHeader("Content-Type", form.writer.FormDataContentType())
-	resource.SetHeader("X-Atlassian-Token", "no-check")
-
-	request, err := resource.Post()
+	request, err := api.postAttachment("content/"+pageID+"/child/attachment", &result, formBytes, contentType)
 	if err != nil {
 		return info, err
+	}
+
+	if request.Raw.StatusCode == http.StatusForbidden {
+		if api.tryRemoveRestrictions(pageID, request) {
+			result = struct {
+				Links struct {
+					Context string `json:"context"`
+				} `json:"_links"`
+				Results []AttachmentInfo `json:"results"`
+			}{}
+			request, err = api.postAttachment("content/"+pageID+"/child/attachment", &result, formBytes, contentType)
+			if err != nil {
+				return info, err
+			}
+		}
 	}
 
 	if request.Raw.StatusCode != http.StatusOK {
@@ -319,36 +332,39 @@ func (api *API) UpdateAttachment(
 		return AttachmentInfo{}, err
 	}
 
+	contentType := form.writer.FormDataContentType()
+	formBytes, err := io.ReadAll(form.buffer)
+	if err != nil {
+		return AttachmentInfo{}, fmt.Errorf("unable to read attachment payload: %w", err)
+	}
+
+	var result json.RawMessage
+
+	attachPath := "content/" + pageID + "/child/attachment/" + attachID + "/data"
+	request, err := api.postAttachment(attachPath, &result, formBytes, contentType)
+	if err != nil {
+		return info, err
+	}
+
+	if request.Raw.StatusCode == http.StatusForbidden {
+		if api.tryRemoveRestrictions(pageID, request) {
+			result = nil
+			request, err = api.postAttachment(attachPath, &result, formBytes, contentType)
+			if err != nil {
+				return info, err
+			}
+		}
+	}
+
+	if request.Raw.StatusCode != http.StatusOK {
+		return info, newErrorStatusNotOK(request)
+	}
+
 	var extendedResponse struct {
 		Links struct {
 			Context string `json:"context"`
 		} `json:"_links"`
 		Results []AttachmentInfo `json:"results"`
-	}
-
-	var result json.RawMessage
-
-	resource := api.rest.Res(
-		"content/"+pageID+"/child/attachment/"+attachID+"/data", &result,
-	)
-
-	resource.Payload = form.buffer
-	oldHeaders := resource.Headers.Clone()
-	resource.Headers = http.Header{}
-	if resource.Api.BasicAuth == nil {
-		resource.Headers.Set("Authorization", oldHeaders.Get("Authorization"))
-	}
-
-	resource.SetHeader("Content-Type", form.writer.FormDataContentType())
-	resource.SetHeader("X-Atlassian-Token", "no-check")
-
-	request, err := resource.Post()
-	if err != nil {
-		return info, err
-	}
-
-	if request.Raw.StatusCode != http.StatusOK {
-		return info, newErrorStatusNotOK(request)
 	}
 
 	err = json.Unmarshal(result, &extendedResponse)
@@ -385,6 +401,22 @@ func (api *API) UpdateAttachment(
 	}
 
 	return shortResponse, nil
+}
+
+func (api *API) postAttachment(path string, result interface{}, formBytes []byte, contentType string) (*gopencils.Resource, error) {
+	resource := api.rest.Res(path, result)
+
+	resource.Payload = bytes.NewBuffer(formBytes)
+	oldHeaders := resource.Headers.Clone()
+	resource.Headers = http.Header{}
+	if resource.Api.BasicAuth == nil {
+		resource.Headers.Set("Authorization", oldHeaders.Get("Authorization"))
+	}
+
+	resource.SetHeader("Content-Type", contentType)
+	resource.SetHeader("X-Atlassian-Token", "no-check")
+
+	return resource.Post()
 }
 
 func getAttachmentPayload(name, comment string, reader io.Reader) (*form, error) {
@@ -617,6 +649,17 @@ func (api *API) UpdatePage(page *PageInfo, newContent string, minorEdit bool, ve
 	).Put(payload)
 	if err != nil {
 		return err
+	}
+
+	if request.Raw.StatusCode == http.StatusForbidden {
+		if api.tryRemoveRestrictions(page.ID, request) {
+			request, err = api.rest.Res(
+				"content/"+page.ID, &map[string]interface{}{},
+			).Put(payload)
+			if err != nil {
+				return err
+			}
+		}
 	}
 
 	if request.Raw.StatusCode != http.StatusOK {
@@ -865,19 +908,45 @@ func (api *API) RestrictPageUpdatesServer(
 	return nil
 }
 
+func (api *API) RemovePageRestrictions(pageID string) error {
+	request, err := api.rest.Res(
+		"content/"+pageID+"/restriction", &map[string]interface{}{},
+	).Delete()
+	if err != nil {
+		return err
+	}
+
+	if request.Raw.StatusCode != http.StatusOK {
+		return newErrorStatusNotOK(request)
+	}
+
+	return nil
+}
+
+// tryRemoveRestrictions attempts to remove all restrictions from a page.
+// It closes the provided failed response body, logs the retry, and returns
+// true if the restrictions were successfully removed.
+func (api *API) tryRemoveRestrictions(pageID string, failedRequest *gopencils.Resource) bool {
+	_ = failedRequest.Raw.Body.Close()
+
+	log.Infof(nil, "page %q has edit restrictions that block this operation, removing restrictions and retrying", pageID)
+
+	if err := api.RemovePageRestrictions(pageID); err != nil {
+		log.Warningf(nil, "unable to remove page restrictions: %s", err)
+		return false
+	}
+
+	return true
+}
+
 func (api *API) RestrictPageUpdates(
 	page *PageInfo,
 	allowedUser string,
 ) error {
-	var err error
-
-	if strings.HasSuffix(api.rest.Api.BaseUrl.Host, "jira.com") || strings.HasSuffix(api.rest.Api.BaseUrl.Host, "atlassian.net") {
-		err = api.RestrictPageUpdatesCloud(page, allowedUser)
-	} else {
-		err = api.RestrictPageUpdatesServer(page, allowedUser)
+	if api.isCloud {
+		return api.RestrictPageUpdatesCloud(page, allowedUser)
 	}
-
-	return err
+	return api.RestrictPageUpdatesServer(page, allowedUser)
 }
 
 func newErrorStatusNotOK(request *gopencils.Resource) error {
@@ -885,19 +954,21 @@ func newErrorStatusNotOK(request *gopencils.Resource) error {
 		_ = request.Raw.Body.Close()
 	}()
 
+	output, _ := io.ReadAll(request.Raw.Body)
+
 	if request.Raw.StatusCode == http.StatusUnauthorized {
-		return errors.New(
-			"the Confluence API returned unexpected status: 401 (Unauthorized)",
+		return fmt.Errorf(
+			"the Confluence API returned unexpected status: 401 (Unauthorized), output: %q",
+			output,
 		)
 	}
 
 	if request.Raw.StatusCode == http.StatusNotFound {
-		return errors.New(
-			"the Confluence API returned unexpected status: 404 (Not Found)",
+		return fmt.Errorf(
+			"the Confluence API returned unexpected status: 404 (Not Found), output: %q",
+			output,
 		)
 	}
-
-	output, _ := io.ReadAll(request.Raw.Body)
 
 	return fmt.Errorf(
 		"the Confluence API returned unexpected status: %v, "+
