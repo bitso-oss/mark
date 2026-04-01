@@ -809,7 +809,7 @@ This fork adds support for Confluence Cloud **service accounts** that use scoped
 export MARK_BASE_URL="https://api.atlassian.com/ex/confluence/<your-cloud-id>/wiki"
 ```
 
-2. Set the service account credentials:
+1. Set the service account credentials:
 
 ```bash
 export MARK_USERNAME="your-service-account@serviceaccount.atlassian.com"
