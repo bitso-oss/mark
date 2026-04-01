@@ -1,6 +1,8 @@
 # Mark
 
 > **Fork notice**: This is a fork of [kovetskiy/mark](https://github.com/kovetskiy/mark) maintained by [Bitso](https://github.com/bitso-oss). It adds support for Confluence Cloud service accounts (scoped API tokens via the Atlassian gateway URL), automatic removal of page restrictions on permission errors, and improved error diagnostics. See the [Service Account Authentication](#service-account-authentication) section for details.
+>
+> **Versioning**: Tags follow the pattern `v<upstream>-bitso.<n>` (e.g. `v16.2.0-bitso.1`). The upstream portion indicates which [kovetskiy/mark](https://github.com/kovetskiy/mark) release the fork is based on, and the `-bitso.<n>` suffix increments for fork-specific changes. When syncing with a new upstream release, reset the suffix to `1` (e.g. `v16.3.0-bitso.1`).
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 [![All Contributors](https://img.shields.io/badge/all_contributors-44-orange.svg?style=flat-square)](#contributors-)
