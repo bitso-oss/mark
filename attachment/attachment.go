@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
@@ -18,8 +19,7 @@ import (
 
 	"github.com/kovetskiy/mark/v16/confluence"
 	"github.com/kovetskiy/mark/v16/vfs"
-	"github.com/reconquest/karma-go"
-	"github.com/reconquest/pkg/log"
+	"github.com/rs/zerolog/log"
 )
 
 const (
@@ -50,10 +50,7 @@ func ResolveAttachments(
 	for i := range attachments {
 		checksum, err := GetChecksum(bytes.NewReader(attachments[i].FileBytes))
 		if err != nil {
-			return nil, karma.Format(
-				err,
-				"unable to get checksum for attachment: %q", attachments[i].Name,
-			)
+			return nil, fmt.Errorf("unable to get checksum for attachment %q: %w", attachments[i].Name, err)
 		}
 
 		attachments[i].Checksum = checksum
@@ -61,7 +58,7 @@ func ResolveAttachments(
 
 	remotes, err := api.GetAttachments(page.ID)
 	if err != nil {
-		return nil, karma.Format(err, "unable to get attachments for page %s", page.ID)
+		return nil, fmt.Errorf("unable to get attachments for page %s: %w", page.ID, err)
 	}
 
 	existing := []Attachment{}
@@ -101,7 +98,7 @@ func ResolveAttachments(
 	}
 
 	for i, attachment := range creating {
-		log.Infof(nil, "creating attachment: %q", attachment.Name)
+		log.Info().Msgf("creating attachment: %q", attachment.Name)
 
 		info, err := api.CreateAttachment(
 			page.ID,
@@ -110,11 +107,7 @@ func ResolveAttachments(
 			bytes.NewReader(attachment.FileBytes),
 		)
 		if err != nil {
-			return nil, karma.Format(
-				err,
-				"unable to create attachment %q",
-				attachment.Name,
-			)
+			return nil, fmt.Errorf("unable to create attachment %q: %w", attachment.Name, err)
 		}
 
 		attachment.ID = info.ID
@@ -127,7 +120,7 @@ func ResolveAttachments(
 	}
 
 	for i, attachment := range updating {
-		log.Infof(nil, "updating attachment: %q", attachment.Name)
+		log.Info().Msgf("updating attachment: %q", attachment.Name)
 
 		info, err := api.UpdateAttachment(
 			page.ID,
@@ -137,11 +130,7 @@ func ResolveAttachments(
 			bytes.NewReader(attachment.FileBytes),
 		)
 		if err != nil {
-			return nil, karma.Format(
-				err,
-				"unable to update attachment %q",
-				attachment.Name,
-			)
+			return nil, fmt.Errorf("unable to update attachment %q: %w", attachment.Name, err)
 		}
 
 		attachment.Link = path.Join(
@@ -153,7 +142,7 @@ func ResolveAttachments(
 	}
 
 	for i := range existing {
-		log.Infof(nil, "keeping unmodified attachment: %q", existing[i].Name)
+		log.Info().Msgf("keeping unmodified attachment: %q", existing[i].Name)
 	}
 
 	attachments = []Attachment{}
@@ -173,10 +162,7 @@ func ResolveLocalAttachments(opener vfs.Opener, base string, replacements []stri
 	for i := range attachments {
 		checksum, err := GetChecksum(bytes.NewReader(attachments[i].FileBytes))
 		if err != nil {
-			return nil, karma.Format(
-				err,
-				"unable to get checksum for attachment: %q", attachments[i].Name,
-			)
+			return nil, fmt.Errorf("unable to get checksum for attachment %q: %w", attachments[i].Name, err)
 		}
 
 		attachments[i].Checksum = checksum
@@ -204,7 +190,7 @@ func prepareAttachment(opener vfs.Opener, base, name string) (Attachment, error)
 	attachmentPath := filepath.Join(base, name)
 	file, err := opener.Open(attachmentPath)
 	if err != nil {
-		return Attachment{}, karma.Format(err, "unable to open file: %q", attachmentPath)
+		return Attachment{}, fmt.Errorf("unable to open file %q: %w", attachmentPath, err)
 	}
 	defer func() {
 		_ = file.Close()
@@ -212,7 +198,7 @@ func prepareAttachment(opener vfs.Opener, base, name string) (Attachment, error)
 
 	fileBytes, err := io.ReadAll(file)
 	if err != nil {
-		return Attachment{}, karma.Format(err, "unable to read file: %q", attachmentPath)
+		return Attachment{}, fmt.Errorf("unable to read file %q: %w", attachmentPath, err)
 	}
 
 	attachment := Attachment{
@@ -260,7 +246,7 @@ func CompileAttachmentLinks(markdown []byte, attachments []Attachment) []byte {
 		if bytes.Contains(markdown, []byte("attachment://"+replace)) {
 			from := "attachment://" + replace
 
-			log.Debugf(nil, "replacing legacy link: %q -> %q", from, to)
+			log.Debug().Msgf("replacing legacy link: %q -> %q", from, to)
 
 			markdown = bytes.ReplaceAll(
 				markdown,
@@ -274,7 +260,7 @@ func CompileAttachmentLinks(markdown []byte, attachments []Attachment) []byte {
 		if bytes.Contains(markdown, []byte(replace)) {
 			from := replace
 
-			log.Debugf(nil, "replacing link: %q -> %q", from, to)
+			log.Debug().Msgf("replacing link: %q -> %q", from, to)
 
 			markdown = bytes.ReplaceAll(
 				markdown,
@@ -286,7 +272,7 @@ func CompileAttachmentLinks(markdown []byte, attachments []Attachment) []byte {
 		}
 
 		if !found {
-			log.Warningf(nil, "unused attachment: %s", replace)
+			log.Warn().Msgf("unused attachment: %s", replace)
 		}
 	}
 
