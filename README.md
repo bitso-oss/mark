@@ -797,6 +797,39 @@ $ docker-compose run markbuilder
 $ cp mark /usr/local/bin
 ```
 
+## Service Account Authentication
+
+This fork adds support for Confluence Cloud **service accounts** that use scoped API tokens. Service accounts require the Atlassian gateway URL (`https://api.atlassian.com/ex/confluence/{cloudId}/wiki`) and Bearer authentication instead of the standard site URL.
+
+### Setup
+
+1. Set your base URL to the gateway format:
+
+```bash
+export MARK_BASE_URL="https://api.atlassian.com/ex/confluence/<your-cloud-id>/wiki"
+```
+
+2. Set the service account credentials:
+
+```bash
+export MARK_USERNAME="your-service-account@serviceaccount.atlassian.com"
+export MARK_PASSWORD="<scoped-api-token>"
+```
+
+Alternatively, use the `--cloud-id` flag which constructs the gateway URL automatically:
+
+```bash
+mark --cloud-id <your-cloud-id> -f doc.md
+```
+
+### Finding your Cloud ID
+
+Visit `https://<your-site>.atlassian.net/_edge/tenant_info` to find your Cloud ID.
+
+### Automatic restriction removal
+
+When the service account encounters a 403 Forbidden error (e.g. a page locked by a different account), mark will automatically remove the page restrictions and retry the operation. This is useful when migrating from one service account to another.
+
 ## Usage
 
 ```bash
