@@ -226,6 +226,13 @@ var Flags = []cli.Flag{
 		Sources: cli.NewValueSourceChain(cli.EnvVar("MARK_CLOUD_ID"),
 			altsrctoml.TOML("cloud-id", altsrc.NewStringPtrSourcer(&filename))),
 	},
+	&cli.StringFlag{
+		Name:  "lock-account-id",
+		Value: "",
+		Usage: "Confluence account ID to use for edit-lock restrictions, bypassing the user lookup API. Useful when the API token lacks the read:confluence-user scope (e.g. service accounts with scoped tokens).",
+		Sources: cli.NewValueSourceChain(cli.EnvVar("MARK_LOCK_ACCOUNT_ID"),
+			altsrctoml.TOML("lock-account-id", altsrc.NewStringPtrSourcer(&filename))),
+	},
 }
 
 // CheckFlags validates combinations and values of global flags.

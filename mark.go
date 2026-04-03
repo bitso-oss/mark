@@ -58,6 +58,7 @@ type Config struct {
 	MinorEdit      bool
 	VersionMessage string
 	EditLock       bool
+	LockAccountID  string
 	ChangesOnly    bool
 
 	// Rendering
@@ -442,7 +443,7 @@ func ProcessFile(file string, api *confluence.API, config Config) (*confluence.P
 			target.Title,
 			config.Username,
 		)
-		if err := api.RestrictPageUpdates(target, config.Username); err != nil {
+		if err := api.RestrictPageUpdates(target, config.Username, config.LockAccountID); err != nil {
 			return nil, fmt.Errorf("unable to restrict page updates: %w", err)
 		}
 	}

@@ -116,6 +116,7 @@ func RunMark(ctx context.Context, cmd *cli.Command) error {
 		MinorEdit:      cmd.Bool("minor-edit"),
 		VersionMessage: cmd.String("version-message"),
 		EditLock:       cmd.Bool("edit-lock"),
+		LockAccountID:  cmd.String("lock-account-id"),
 		ChangesOnly:    cmd.Bool("changes-only"),
 
 		DropH1:          cmd.Bool("drop-h1"),

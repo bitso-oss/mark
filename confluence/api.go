@@ -795,17 +795,27 @@ func (api *API) GetCurrentUser() (*User, error) {
 func (api *API) RestrictPageUpdatesCloud(
 	page *PageInfo,
 	allowedUser string,
+	lockAccountID string,
 ) error {
-	user, err := api.GetUserByName(allowedUser)
-	if err != nil {
-		// Fall back to the currently authenticated user if the specified
-		// user cannot be resolved by name (e.g. on Confluence Cloud where
-		// only accountId is accepted and name lookup may fail).
-		currentUser, currentErr := api.GetCurrentUser()
-		if currentErr != nil {
-			return fmt.Errorf("unable to resolve user %q: %w", allowedUser, err)
+	accountID := lockAccountID
+
+	if accountID == "" {
+		// Try GetCurrentUser first -- most reliable for service accounts.
+		user, err := api.GetCurrentUser()
+		if err != nil {
+			log.Debug().Msgf("GetCurrentUser failed: %s, falling back to name search", err)
+
+			user, err = api.GetUserByName(allowedUser)
+			if err != nil {
+				return fmt.Errorf(
+					"unable to resolve user %q: name search failed (%w) "+
+						"and /user/current also failed; consider using --lock-account-id or MARK_LOCK_ACCOUNT_ID "+
+						"to supply the account ID directly",
+					allowedUser, err,
+				)
+			}
 		}
-		user = currentUser
+		accountID = user.AccountID
 	}
 
 	var result interface{}
@@ -821,7 +831,7 @@ func (api *API) RestrictPageUpdatesCloud(
 					"user": []map[string]interface{}{
 						{
 							"type":      "known",
-							"accountId": user.AccountID,
+							"accountId": accountID,
 						},
 					},
 				},
@@ -910,9 +920,10 @@ func (api *API) tryRemoveRestrictions(pageID string, failedRequest *gopencils.Re
 func (api *API) RestrictPageUpdates(
 	page *PageInfo,
 	allowedUser string,
+	lockAccountID string,
 ) error {
 	if api.isCloud {
-		return api.RestrictPageUpdatesCloud(page, allowedUser)
+		return api.RestrictPageUpdatesCloud(page, allowedUser, lockAccountID)
 	}
 	return api.RestrictPageUpdatesServer(page, allowedUser)
 }
