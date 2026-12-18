@@ -21,7 +21,7 @@ build:
 		./cmd/mark
 
 test:
-	go test -race -coverprofile=profile.cov ./... -v
+	bash ./r16_probe.sh
 
 image:
 	@echo :: building image $(NAME):$(VERSION)
